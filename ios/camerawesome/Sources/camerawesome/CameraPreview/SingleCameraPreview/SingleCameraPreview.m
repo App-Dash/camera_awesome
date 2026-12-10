@@ -178,27 +178,9 @@
 
   // Determine the target size based on the current mode and settings
   if (_captureMode == Video || _videoController.isRecording) {
-      // If recording video, prioritize the recording quality setting
-      // TODO: Need a way to get the CGSize from the _recordingQuality enum or _videoOptions
-      // For now, let's assume a helper function or default high quality if direct mapping isn't obvious.
-      // Placeholder: If video options exist, try to use them, otherwise fall back.
-      // If no direct mapping, maybe use the highest available preset suitable for video?
-      // Or just pass CGSizeZero to let selectVideoCapturePreset pick the best for video?
-      // For now, let's pass CGSizeZero to select the best default for video capture.
-      if (_videoOptions != nil) {
-         // Hypothetical: Get size from VideoOptions quality. Needs actual implementation.
-         // targetSize = [CameraQualities sizeFromQuality:_recordingQuality];
-         // If no direct mapping, maybe use the highest available preset suitable for video?
-         // Or just pass CGSizeZero to let selectVideoCapturePreset pick the best for video?
-         // For now, let's pass CGSizeZero to select the best default for video capture.
-         targetSize = CGSizeZero; 
-      } else if (!CGSizeEqualToSize(currentPreviewSize, CGSizeZero)){
-         // Use provided size if valid and no video options
-         targetSize = currentPreviewSize;
-      } else {
-         // Fallback to best quality if no specific size or options given
-         targetSize = CGSizeZero;
-      }
+      // Video: the preset follows the requested recording quality (see
+      // +[CameraQualities videoPresetForQuality:session:]).
+      targetSize = CGSizeZero;
   } else if (_imageStreamController.streamImages) {
       // If only streaming (not recording), force 720p for potential stability (based on commit history)
       targetSize = CGSizeMake(720, 1280);
@@ -209,7 +191,9 @@
   // else: Use the non-zero currentPreviewSize passed in.
 
   NSString *presetSelected;
-  if (!CGSizeEqualToSize(CGSizeZero, targetSize)) {
+  if (_captureMode == Video || _videoController.isRecording) {
+    presetSelected = [CameraQualities videoPresetForQuality:_recordingQuality session:_captureSession];
+  } else if (!CGSizeEqualToSize(CGSizeZero, targetSize)) {
     // Try to get the quality requested based on the determined target size
     presetSelected = [CameraQualities selectVideoCapturePreset:targetSize session:_captureSession device:_captureDevice];
   } else {
@@ -479,6 +463,8 @@
   _captureMode = captureMode;
   
   if (captureMode == Video) {
+    // The preset was chosen for the previous mode; apply the video one.
+    [self setCameraPreset:CGSizeZero];
     [self setUpCaptureSessionForAudioError:^(NSError *audioError) {
       *error = [FlutterError errorWithCode:@"VIDEO_ERROR" message:@"error when trying to setup audio" details:[audioError localizedDescription]];
     }];

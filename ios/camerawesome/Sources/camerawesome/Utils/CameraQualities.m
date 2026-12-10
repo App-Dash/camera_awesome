@@ -26,15 +26,17 @@
 }
 
 + (CGSize)getSizeForPreset:(NSString *)preset {
-  if (preset == AVCaptureSessionPreset3840x2160) {
+  if ([preset isEqualToString:AVCaptureSessionPreset3840x2160]) {
     return CGSizeMake(3840, 2160);
-  } else if (preset == AVCaptureSessionPreset1920x1080) {
+  } else if ([preset isEqualToString:AVCaptureSessionPreset1920x1080]) {
     return CGSizeMake(1920, 1080);
-  } else if (preset == AVCaptureSessionPreset1280x720) {
+  } else if ([preset isEqualToString:AVCaptureSessionPreset1280x720]) {
     return CGSizeMake(1280, 720);
-  } else if (preset == AVCaptureSessionPreset640x480) {
+  } else if ([preset isEqualToString:AVCaptureSessionPresetiFrame960x540]) {
+    return CGSizeMake(960, 540);
+  } else if ([preset isEqualToString:AVCaptureSessionPreset640x480]) {
     return CGSizeMake(640, 480);
-  } else if (preset == AVCaptureSessionPreset352x288) {
+  } else if ([preset isEqualToString:AVCaptureSessionPreset352x288]) {
     return CGSizeMake(352, 288);
   } else {
     // Default to HD
@@ -55,6 +57,39 @@
   }
   
   // Default to HD
+  return AVCaptureSessionPreset1280x720;
+}
+
+/// Session preset for a video recording quality.
+///
+/// Video mode used to ask for the "best" preset, which walked the device's
+/// formats from the smallest up and settled on the 1280x720 fallback, so
+/// every recording was capped at 720p whatever quality was requested. This
+/// takes the requested quality's preset, stepping down only when the
+/// session can't use it (e.g. no 4K on this lens).
++ (AVCaptureSessionPreset)videoPresetForQuality:(VideoRecordingQuality)quality session:(AVCaptureSession *)session {
+  NSArray<AVCaptureSessionPreset> *ladder;
+  switch (quality) {
+    case VideoRecordingQualityUhd:
+    case VideoRecordingQualityHighest:
+      ladder = @[AVCaptureSessionPreset3840x2160, AVCaptureSessionPreset1920x1080, AVCaptureSessionPreset1280x720];
+      break;
+    case VideoRecordingQualityFhd:
+      ladder = @[AVCaptureSessionPreset1920x1080, AVCaptureSessionPreset1280x720];
+      break;
+    case VideoRecordingQualityHd:
+      ladder = @[AVCaptureSessionPreset1280x720];
+      break;
+    case VideoRecordingQualitySd:
+    case VideoRecordingQualityLowest:
+      ladder = @[AVCaptureSessionPresetiFrame960x540, AVCaptureSessionPreset640x480];
+      break;
+  }
+  for (AVCaptureSessionPreset preset in ladder) {
+    if ([session canSetSessionPreset:preset]) {
+      return preset;
+    }
+  }
   return AVCaptureSessionPreset1280x720;
 }
 
